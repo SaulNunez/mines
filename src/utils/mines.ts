@@ -2,21 +2,25 @@ import { Board, Square, SquareState } from "../redux/reducers/state_types";
 
 export type Coordinate = [number, number];
 
+// Returns min(n, x * y) distinct coordinates in [0, x) x [0, y).
+// Uses a partial Fisher-Yates shuffle of the cell indices so no pair repeats.
 export function generateRandomPairs(x: number, y: number, n: number): [number, number][] {
-    const pairs: [number, number][] = [];
-    
-    for (let i = 0; i < n; i++) {
-        const randomX = Math.floor(Math.random() * x);
-        const randomY = Math.floor(Math.random() * y);
-        pairs.push([randomX, randomY]);
+    const cellCount = x * y;
+    const count = Math.max(0, Math.min(n, cellCount));
+    const indices = Array.from({ length: cellCount }, (_, i) => i);
+
+    for (let i = 0; i < count; i++) {
+        const j = i + Math.floor(Math.random() * (cellCount - i));
+        [indices[i], indices[j]] = [indices[j], indices[i]];
     }
-    
-    return pairs;
+
+    return indices.slice(0, count).map(i => [Math.floor(i / y), i % y]);
 }
 
 export function revealEmptyCells(board: Board, x: number, y: number, maxX: number, maxY: number, visited: Set<string> = new Set()): Coordinate[] {
     if (x < 0 || y < 0 || x >= maxX || y >= maxY) return [];
     if (visited.has(`${x},${y}`)) return [];
+    if (board[x][y].state === SquareState.FLAGGED) return [];
   
     visited.add(`${x},${y}`);
     let result: [number, number][] = [[x, y]];
