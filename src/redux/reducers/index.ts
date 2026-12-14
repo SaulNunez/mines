@@ -1,4 +1,4 @@
-import { allMinesFlagged, generateRandomPairs, getSurroundingPairs, revealEmptyCells } from '../../utils/mines';
+import { hasPlayerWon, generateRandomPairs, getSurroundingPairs, revealEmptyCells } from '../../utils/mines';
 import { GameAction } from './action_types'
 import { CurrentGameState, GameState, Square, SquareState } from './state_types';
 
@@ -42,7 +42,7 @@ export default function rootReducer(state = initialState, action: GameAction): G
             revealEmptyCells(newState.board, action.index_x, action.index_y, newState.gridSize, newState.gridSize)
                 .forEach(([x, y]) => newState.board[x][y].state = SquareState.OPENED);
 
-            if(allMinesFlagged(newState.board)){
+            if(hasPlayerWon(newState.board)){
                 newState.gameState = CurrentGameState.WON;
             }
 
@@ -91,7 +91,7 @@ export default function rootReducer(state = initialState, action: GameAction): G
                 if (board[x][y].hasMine) return;
                 board[x][y].hasMine = true;
 
-                getSurroundingPairs(x, y, gridSize - 1, gridSize - 1).forEach(([boardx, boardy]) => {
+                getSurroundingPairs(x, y, gridSize, gridSize).forEach(([boardx, boardy]) => {
                     board[boardx][boardy].nearMines += 1;
                 });
             });

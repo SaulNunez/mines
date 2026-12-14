@@ -17,64 +17,51 @@ export function generateRandomPairs(x: number, y: number, n: number): [number, n
     return indices.slice(0, count).map(i => [Math.floor(i / y), i % y]);
 }
 
-export function revealEmptyCells(board: Board, x: number, y: number, maxX: number, maxY: number, visited: Set<string> = new Set()): Coordinate[] {
-    if (x < 0 || y < 0 || x >= maxX || y >= maxY) return [];
+// All helpers take the board's width and height (its size), so valid
+// coordinates are 0 <= x < width and 0 <= y < height.
+
+export function revealEmptyCells(board: Board, x: number, y: number, width: number, height: number, visited: Set<string> = new Set()): Coordinate[] {
+    if (x < 0 || y < 0 || x >= width || y >= height) return [];
     if (visited.has(`${x},${y}`)) return [];
     if (board[x][y].state === SquareState.FLAGGED) return [];
-  
+
     visited.add(`${x},${y}`);
-    let result: [number, number][] = [[x, y]];
-  
+    let result: Coordinate[] = [[x, y]];
+
     if (board[x][y].nearMines === 0) {
-      const surroundingPairs = getSurroundingPairs(x, y, maxX, maxY);
-      for (const [nx, ny] of surroundingPairs) {
-        result = result.concat(revealEmptyCells(board, nx, ny, maxX, maxY, visited));
-      }
+        for (const [nx, ny] of getSurroundingPairs(x, y, width, height)) {
+            result = result.concat(revealEmptyCells(board, nx, ny, width, height, visited));
+        }
     }
-  
+
     return result;
-  }
+}
 
-
-export function getSurroundingPairs(x: number, y: number, maxX: number, maxY: number): Coordinate[] {
+export function getSurroundingPairs(x: number, y: number, width: number, height: number): Coordinate[] {
     const directions = [
         [-1, -1], [0, -1], [1, -1],
         [-1, 0],          [1, 0],
         [-1, 1], [0, 1], [1, 1]
     ];
-    
-    const result: [number, number][] = [];
-    
+
+    const result: Coordinate[] = [];
+
     for (const [dx, dy] of directions) {
         const newX = x + dx;
         const newY = y + dy;
-        
-        if (newX >= 0 && newX <= maxX && newY >= 0 && newY <= maxY) {
+
+        if (newX >= 0 && newX < width && newY >= 0 && newY < height) {
             result.push([newX, newY]);
         }
     }
-    
+
     return result;
 }
 
-export function allMinesFlagged(board: Board): boolean {
-    const allNonMineCellsRevealed = board.every(row => 
-        row.every(cell => !cell.hasMine ? cell.state === SquareState.OPENED : true)
-      );
-    
-      if (!allNonMineCellsRevealed) return false;
-    
-      const anyIncorrectFlag = board.some(row => 
-        row.some(cell => !cell.hasMine && cell.state === SquareState.FLAGGED)
-      );
-    
-      if (anyIncorrectFlag) return false;
-      
-      return board.every(row => 
-        row.every(cell => 
-          !cell.hasMine || 
-          cell.state === SquareState.FLAGGED || 
-          (allNonMineCellsRevealed && cell.state === SquareState.UNOPENED)
-        )
-      );
-  }
+// The player has won when every safe square is open and no mine has been opened.
+// Flags don't affect the result.
+export function hasPlayerWon(board: Board): boolean {
+    return board.every(row =>
+        row.every(cell => cell.hasMine ? cell.state !== SquareState.OPENED : cell.state === SquareState.OPENED)
+    );
+}

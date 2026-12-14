@@ -1,4 +1,4 @@
-import { allMinesFlagged, generateRandomPairs, getSurroundingPairs, revealEmptyCells } from '../mines';
+import { hasPlayerWon, generateRandomPairs, getSurroundingPairs, revealEmptyCells } from '../mines';
 import { Board, SquareState } from '../../redux/reducers/state_types';
 
 function board(size: number, mines: [number, number][], open: [number, number][] = [], flags: [number, number][] = []): Board {
@@ -6,25 +6,35 @@ function board(size: number, mines: [number, number][], open: [number, number][]
     Array.from({ length: size }, (_, y) => ({ x, y, hasMine: false, nearMines: 0, state: SquareState.UNOPENED })));
   mines.forEach(([x, y]) => {
     b[x][y].hasMine = true;
-    getSurroundingPairs(x, y, size - 1, size - 1).forEach(([nx, ny]) => b[nx][ny].nearMines++);
+    getSurroundingPairs(x, y, size, size).forEach(([nx, ny]) => b[nx][ny].nearMines++);
   });
   open.forEach(([x, y]) => (b[x][y].state = SquareState.OPENED));
   flags.forEach(([x, y]) => (b[x][y].state = SquareState.FLAGGED));
   return b;
 }
 
-describe('getSurroundingPairs (inclusive max)', () => {
+describe('getSurroundingPairs (takes board width and height)', () => {
   it.each([
     ['corner', 0, 0, 3],
     ['edge', 0, 4, 5],
     ['centre', 4, 4, 8],
     ['far corner', 8, 8, 3],
   ])('%s has the right neighbour count', (_n, x, y, n) => {
-    expect(getSurroundingPairs(x, y, 8, 8)).toHaveLength(n);
+    expect(getSurroundingPairs(x, y, 9, 9)).toHaveLength(n);
+  });
+
+  it('excludes coordinates equal to the width or height', () => {
+    expect(getSurroundingPairs(2, 2, 3, 3)).toEqual(expect.arrayContaining([[1, 1], [1, 2], [2, 1]]));
+    expect(getSurroundingPairs(2, 2, 3, 3)).toHaveLength(3);
+  });
+
+  it('handles non-square boards', () => {
+    expect(getSurroundingPairs(1, 0, 3, 1)).toEqual(expect.arrayContaining([[0, 0], [2, 0]]));
+    expect(getSurroundingPairs(1, 0, 3, 1)).toHaveLength(2);
   });
 
   it('never returns the cell itself or out-of-range cells', () => {
-    const r = getSurroundingPairs(0, 0, 2, 2);
+    const r = getSurroundingPairs(0, 0, 3, 3);
     expect(r).toEqual(expect.arrayContaining([[1, 0], [0, 1], [1, 1]]));
     expect(r).not.toContainEqual([0, 0]);
   });
@@ -66,17 +76,20 @@ describe('revealEmptyCells', () => {
   });
 });
 
-describe('allMinesFlagged (really: "has the player won?")', () => {
+describe('hasPlayerWon', () => {
   it('false while safe cells are still unopened', () => {
-    expect(allMinesFlagged(board(2, [[0, 0]], [[0, 1]]))).toBe(false);
+    expect(hasPlayerWon(board(2, [[0, 0]], [[0, 1]]))).toBe(false);
   });
   it('true when every safe cell is open, mines unflagged', () => {
-    expect(allMinesFlagged(board(2, [[0, 0]], [[0, 1], [1, 0], [1, 1]]))).toBe(true);
+    expect(hasPlayerWon(board(2, [[0, 0]], [[0, 1], [1, 0], [1, 1]]))).toBe(true);
   });
   it('true when every safe cell is open, mines flagged', () => {
-    expect(allMinesFlagged(board(2, [[0, 0]], [[0, 1], [1, 0], [1, 1]], [[0, 0]]))).toBe(true);
+    expect(hasPlayerWon(board(2, [[0, 0]], [[0, 1], [1, 0], [1, 1]], [[0, 0]]))).toBe(true);
+  });
+  it('false when a mine has been opened, even with every safe square open', () => {
+    expect(hasPlayerWon(board(2, [[0, 0]], [[0, 0], [0, 1], [1, 0], [1, 1]]))).toBe(false);
   });
   it('false when only the mines are flagged', () => {
-    expect(allMinesFlagged(board(2, [[0, 0]], [], [[0, 0]]))).toBe(false);
+    expect(hasPlayerWon(board(2, [[0, 0]], [], [[0, 0]]))).toBe(false);
   });
 });
